@@ -27,6 +27,7 @@ function status(label) {
 }
 function lost(ws, blocked = false) {
   if (socket !== ws) return;
+  if (ready) systemLine("Connection kat gaya • Dobara jud rahe hain…");
   socket = null;
   ready = duo = false;
   remote = null;
@@ -44,12 +45,15 @@ function lost(ws, blocked = false) {
     Math.min(12000, 500 * 2 ** retry++) + Math.random() * 300,
   );
 }
-function connect() {
+function openSocket(code) {
+  const url = new URL(window.MUSEUM_RELAY + code, location.origin);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  return new WebSocket(url, token);
+}
+function connect(existing) {
   clearTimeout(reconnectTimer);
   if (socket || full) return;
-  let url = new URL(window.MUSEUM_RELAY + room, location.origin);
-  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = (socket = new WebSocket(url, token));
+  const ws = (socket = existing || openSocket(room));
   lastReply = Date.now();
   ws.onclose = (e) => lost(ws, e.code === 4003);
   ws.onmessage = (e) => {
@@ -59,6 +63,10 @@ function connect() {
     switch (d.type) {
       case "state": {
         const joined = !duo && d.duo;
+        if (duo && !d.duo)
+          systemLine(people[1 - role].name + " ka connection kat gaya");
+        if (!ready && !d.duo)
+          systemLine("Room " + room + " • Partner ka wait hai");
         role = d.role;
         duo = d.duo;
         ready = true;
@@ -69,6 +77,7 @@ function connect() {
           resetVoice();
         }
         if (joined) {
+          systemLine(role === 0 ? "Najreen aa gayi ❤" : "Najre aa gaya ❤");
           lastMove = "";
           if (stream) send({ type: "voice" });
           note("Connected • " + people[role].name);
@@ -94,9 +103,7 @@ function connect() {
         remote = d;
         break;
       case "chat":
-        bubble(1 - role, d.text);
-        if (people[1 - role].tag.hidden)
-          note(people[1 - role].name + " • " + d.text);
+        message(1 - role, d.text);
         break;
       case "ice":
       case "signal":
@@ -105,10 +112,11 @@ function connect() {
     }
   };
 }
-function networkStart() {
+function networkStart(ws, first) {
   status("Connecting");
-  connect();
-  addEventListener("online", connect);
+  connect(ws);
+  if (first) ws.onmessage(first);
+  addEventListener("online", () => connect());
   addEventListener("offline", () => {
     if (socket) lost(socket);
   });

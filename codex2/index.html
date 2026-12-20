@@ -247,18 +247,41 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="controls.css" />
+  <button id="screenBtn">⛶ Full Screen</button>
+  <dialog id="joinDialog" aria-labelledby="joinTitle">
+    <header>
+      <strong id="joinTitle">Join Room</strong
+      ><button id="cancelJoin" aria-label="Close">×</button>
+    </header>
+    <form id="joinForm">
+      <input
+        id="roomInput"
+        aria-label="Room code"
+        placeholder="Room code"
+        autocapitalize="characters"
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="go"
+      /><button class="primary" id="joinSubmit">Join</button>
+    </form>
+    <div id="joinError" role="status">Dost ka room code daalo</div>
+  </dialog>
   <section id="intro">
     <main>
       <div class="heart">♥</div>
       <h1>Our Museum</h1>
       <em>From Najre, To Najreen</em>
       <p>Chalo, yaadon ki sair karein ✨</p>
-      <button class="primary" id="start">
-        <svg width="20" height="22" viewBox="0 0 20 22">
-          <path fill="currentColor" d="M3 2L18 11L3 20Z" />
-        </svg>
-        &nbsp; Start
-      </button>
+      <div class="actions">
+        <button class="primary" id="start">
+          <svg width="20" height="22" viewBox="0 0 20 22">
+            <path fill="currentColor" d="M3 2L18 11L3 20Z" />
+          </svg>
+          &nbsp; Start
+        </button>
+        <button id="openJoin">Join Room</button>
+      </div>
       <button id="copy" title="Copy room link" aria-label="Copy room link">
         Room code <b id="code"></b
         ><svg
@@ -277,16 +300,28 @@
   <div id="hud" hidden>
     <nav>
       <button id="home">⌂ Home</button><button id="statusBtn"></button
-      ><button id="mic">Mic off</button><button id="chat">Chat</button>
+      ><button id="mic">Mic off</button
+      ><button id="chat" aria-controls="panel" aria-expanded="false">
+        Chat<span hidden id="badge"></span>
+      </button>
     </nav>
-    <form hidden id="box">
-      <input
-        id="msg"
-        placeholder="Kuch likho…"
-        maxlength="100"
-        autocomplete="off"
-      /><button>Send</button>
-    </form>
+    <aside id="panel" hidden aria-label="Room chat">
+      <header>
+        <strong>Room chat</strong
+        ><button id="closeChat" aria-label="Close chat">×</button>
+      </header>
+      <div id="historyList" role="log" aria-live="polite"></div>
+      <form id="box">
+        <input
+          id="msg"
+          aria-label="Message"
+          enterkeyhint="send"
+          placeholder="Kuch likho…"
+          maxlength="100"
+          autocomplete="off"
+        /><button id="sendBtn" class="primary">Send</button>
+      </form>
+    </aside>
     <div id="pad"><div id="knob"></div></div>
     <button hidden class="primary" id="cut">Cake Cut Karo</button>
   </div>

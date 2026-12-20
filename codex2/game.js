@@ -207,12 +207,6 @@ function avatar(i) {
 let role = 0,
   celebrated = false,
   dance = 0;
-function bubble(i, text) {
-  let p = people[i];
-  p.tag.textContent = p.name + " • " + text.slice(0, 100);
-  clearTimeout(p.timer);
-  p.timer = setTimeout(() => (p.tag.textContent = p.name), 5000);
-}
 function celebrate() {
   if (celebrated) return;
   celebrated = true;
@@ -251,21 +245,66 @@ $("cut").onclick = () => {
   remote = null;
   celebrate();
 };
-$("chat").onclick = () => {
-  let f = $("box");
-  f.hidden = !f.hidden;
-  if (!f.hidden) $("msg").focus();
-};
+let unread = 0;
+function appendLine(element) {
+  const list = $("historyList");
+  list.append(element);
+  list.scrollTop = list.scrollHeight;
+}
+function systemLine(text) {
+  const row = document.createElement("div");
+  row.className = "event";
+  row.textContent = text;
+  appendLine(row);
+}
+function message(i, text) {
+  const mine = i === role,
+    p = people[i],
+    row = document.createElement("div"),
+    name = document.createElement("strong");
+  row.className = mine ? "line mine" : "line";
+  name.textContent = p.name;
+  row.append(name, text);
+  appendLine(row);
+  let speech = p.tag.querySelector(".speech");
+  if (!speech) {
+    speech = document.createElement("span");
+    speech.className = "speech";
+    p.tag.append(speech);
+  }
+  speech.textContent = text.length > 44 ? text.slice(0, 43) + "…" : text;
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => speech.remove(), 4500);
+  if (!mine && $("panel").hidden) {
+    $("badge").hidden = false;
+    $("badge").textContent = ++unread;
+  }
+}
+function toggleChat(open) {
+  keys.clear();
+  $("panel").hidden = !open;
+  $("chat").setAttribute("aria-expanded", String(open));
+  if (open) {
+    unread = 0;
+    $("badge").hidden = true;
+    $("badge").textContent = "";
+    fit();
+    $("msg").focus({ preventScroll: true });
+  } else $("msg").blur();
+}
+$("chat").onclick = () => toggleChat($("panel").hidden);
+$("closeChat").onclick = () => toggleChat(false);
+$("sendBtn").onmousedown = (e) => e.preventDefault();
 $("box").onsubmit = (e) => {
   e.preventDefault();
-  let text = $("msg").value.trim();
+  const text = $("msg").value.trim();
   if (text) {
-    bubble(role, text);
-    if (!duo || !send({ type: "chat", text }))
-      note("Partner offline • Message nahi gaya");
+    if (duo && send({ type: "chat", text })) {
+      message(role, text);
+      $("msg").value = "";
+    } else systemLine("Partner offline • Message nahi gaya");
   }
-  $("msg").value = "";
-  $("box").hidden = true;
+  $("msg").focus({ preventScroll: true });
 };
 const keys = new Set(),
   pad = $("pad");
@@ -274,7 +313,10 @@ let jx = 0,
   yaw = 0,
   pitch = 0.28;
 onkeydown = (e) => {
-  if (!$("box").hidden) return;
+  if (!$("panel").hidden) {
+    if (e.key === "Escape") toggleChat(false);
+    return;
+  }
   keys.add(e.code);
 };
 onkeyup = (e) => keys.delete(e.code);
@@ -388,7 +430,16 @@ function frame(ms) {
       ((v.z + 5) * (p.root.position.z + 5) < 0 &&
         Math.abs(p.root.position.x) > 2);
     p.tag.style.left = ((q.x + 1) * innerWidth) / 2 + "px";
-    p.tag.style.top = ((1 - q.y) * innerHeight) / 2 + "px";
+    const y = ((1 - q.y) * innerHeight) / 2;
+    p.tag.style.top =
+      (p.tag.firstElementChild
+        ? Math.max(
+            y,
+            60 +
+              p.tag.firstElementChild.offsetHeight +
+              (innerHeight > 500 ? 32 : 0),
+          )
+        : y) + "px";
   });
   for (let b of bits) {
     b.position.addScaledVector(b.v, dt);
@@ -405,10 +456,11 @@ function frame(ms) {
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
-function startMuseum() {
+function startMuseum(ws, first) {
   try {
     renderer = new T.WebGLRenderer({ antialias: true });
   } catch {
+    ws?.close();
     return note("WebGL unavailable • Chrome mein try karo");
   }
   let el = renderer.domElement;
@@ -439,5 +491,5 @@ function startMuseum() {
   $("hud").hidden = false;
   note("Joystick / WASD se chalo • Drag karke dekho");
   requestAnimationFrame(frame);
-  networkStart();
+  networkStart(ws, first);
 }
